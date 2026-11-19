@@ -4,7 +4,9 @@ This module provides utilities for defining and managing
 tools that agents can use. Includes both sync and async tool examples.
 """
 
+import ast
 import asyncio
+import operator
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
@@ -63,9 +65,43 @@ async def web_search_tool_async(query: str) -> str:
     return f"Search results for '{query}': [Result 1, Result 2, Result 3]"
 
 
+_BIN_OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.FloorDiv: operator.floordiv,
+    ast.Mod: operator.mod,
+    ast.Pow: operator.pow,
+}
+_UNARY_OPS = {
+    ast.UAdd: operator.pos,
+    ast.USub: operator.neg,
+}
+
+
+def _eval_arithmetic(node):
+    """Evaluate a restricted arithmetic AST (no names, calls or attributes)."""
+    if isinstance(node, ast.Expression):
+        return _eval_arithmetic(node.body)
+    if (
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, (int, float))
+        and not isinstance(node.value, bool)
+    ):
+        return node.value
+    if isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY_OPS:
+        return _UNARY_OPS[type(node.op)](_eval_arithmetic(node.operand))
+    if isinstance(node, ast.BinOp) and type(node.op) in _BIN_OPS:
+        return _BIN_OPS[type(node.op)](
+            _eval_arithmetic(node.left), _eval_arithmetic(node.right)
+        )
+    raise ValueError("Unsupported expression")
+
+
 def calculator_tool(expression: str) -> str:
     try:
-        result = eval(expression)
+        result = _eval_arithmetic(ast.parse(expression, mode="eval"))
         return str(result)
     except Exception as e:  # noqa: BLE001
         return f"Error: {e}"
