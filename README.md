@@ -86,7 +86,7 @@ agentic-ai-framework/
 │   ├── tool.py           # Tool definition + registry
 │   └── multi_agent.py    # AgentTeam coordinator
 ├── tests/
-│   └── test_example.py   # Placeholder tests
+│   └── test_agents.py    # Agent, tool and team tests
 ├── docs/
 │   └── index.md          # Documentation index
 ├── .github/
